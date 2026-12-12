@@ -9,6 +9,8 @@
 两个人工卡点由 Deep Agents 的 `interrupt_on` 实现，状态存在 `SqliteSaver` 里，恢复靠 `Command(resume=...)`。
 本步骤**不包含任何发布能力**：没有发布工具、没有 `/api/publish`、不接 Wechatsync。
 
+![界面截图](docs/image.png)
+
 ## 目录
 
 ```text
