@@ -1,0 +1,6 @@
+# SQLite WAL runtime files
+backend/data/checkpoints.sqlite-shm
+backend/data/checkpoints.sqlite-wal
+
+# Unclassified root lockfile
+package-lock.json
