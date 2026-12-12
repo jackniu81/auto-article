@@ -1,0 +1,53 @@
+import { errorMessage, type SessionCreated, type SessionState } from "../types";
+
+const BASE = "/api";
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(`${BASE}${path}`, {
+    headers: { "Content-Type": "application/json" },
+    ...init,
+  });
+  const text = await res.text();
+  const body = text ? JSON.parse(text) : null;
+  if (!res.ok) {
+    throw new Error(errorMessage(body));
+  }
+  return body as T;
+}
+
+export function getLastHint(): Promise<{ hint: string }> {
+  return request<{ hint: string }>("/hint/last");
+}
+
+export function createSession(hint: string): Promise<SessionCreated> {
+  return request<SessionCreated>("/session", {
+    method: "POST",
+    body: JSON.stringify({ hint }),
+  });
+}
+
+export function getSessionState(threadId: string): Promise<SessionState> {
+  return request<SessionState>(`/session/${threadId}/state`);
+}
+
+export function selectTopic(
+  threadId: string,
+  topic: string,
+  extra: string,
+): Promise<SessionState> {
+  return request<SessionState>(`/session/${threadId}/select-topic`, {
+    method: "POST",
+    body: JSON.stringify({ topic, extra }),
+  });
+}
+
+export function confirmArticle(
+  threadId: string,
+  title: string,
+  content: string,
+): Promise<SessionState> {
+  return request<SessionState>(`/session/${threadId}/confirm-article`, {
+    method: "POST",
+    body: JSON.stringify({ title, content }),
+  });
+}

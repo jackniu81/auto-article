@@ -1,0 +1,190 @@
+"""会话编排：启动 / 恢复中断 / 把运行结果解析成前端要的 SessionState。
+
+中间层只做三件事：
+1. 持有 thread_id -> SqliteSaver 里的对话状态；
+2. 把人工的决定包成 HITL 的 respond decision 交回图里；
+3. 把图的结果翻译成 SessionState。
+"""
+
+import json
+import uuid
+from typing import Any
+
+from langchain_core.messages import ToolMessage
+from langgraph.types import Command
+
+from app.agent.factory import get_agent
+
+RECURSION_LIMIT = 80
+TOPIC_TOOL = "present_topics"
+ARTICLE_TOOL = "confirm_article"
+SAVE_TOOL = "save_hexo_post"
+
+
+class SessionNotFound(Exception):
+    """thread_id 没有对应的对话状态。"""
+
+
+class StepMismatch(Exception):
+    """当前挂起的卡点和请求的动作不匹配。"""
+
+
+def new_thread_id() -> str:
+    return uuid.uuid4().hex
+
+
+def _config(thread_id: str) -> dict[str, Any]:
+    return {
+        "configurable": {"thread_id": thread_id},
+        "recursion_limit": RECURSION_LIMIT,
+    }
+
+
+def _run(thread_id: str, payload: Any) -> dict[str, Any]:
+    return get_agent().invoke(payload, config=_config(thread_id))
+
+
+def _as_topics(raw: Any) -> list[str]:
+    if isinstance(raw, str):
+        try:
+            raw = json.loads(raw)
+        except json.JSONDecodeError:
+            raw = [line for line in raw.splitlines()]
+    if not isinstance(raw, (list, tuple)):
+        return []
+    return [str(item).strip() for item in raw if str(item).strip()]
+
+
+def _pending_interrupt(thread_id: str) -> dict[str, Any] | None:
+    """读取 checkpoint 里挂起的中断载荷（HITLRequest）。"""
+    state = get_agent().get_state(_config(thread_id))
+    for task in state.tasks or ():
+        for intr in getattr(task, "interrupts", ()) or ():
+            value = getattr(intr, "value", None)
+            if isinstance(value, dict) and "action_requests" in value:
+                return value
+    return None
+
+
+def _ensure_exists(thread_id: str) -> None:
+    """thread_id 不存在时抛 SessionNotFound，让 HTTP 层返回 404。"""
+    state = get_agent().get_state(_config(thread_id))
+    if not state.values or not state.values.get("messages"):
+        raise SessionNotFound(thread_id)
+
+
+def _action_requests(interrupt_value: dict[str, Any] | None) -> list[dict[str, Any]]:
+    if not interrupt_value:
+        return []
+    return list(interrupt_value.get("action_requests") or [])
+
+
+def _respond(actions: list[dict[str, Any]], payload: dict[str, Any]) -> Command:
+    """每个挂起的 gated 调用都要一条 decision，用 respond 把人工结果喂回模型。"""
+    message = json.dumps(payload, ensure_ascii=False)
+    decisions = [{"type": "respond", "message": message} for _ in actions] or [
+        {"type": "respond", "message": message}
+    ]
+    return Command(resume={"decisions": decisions})
+
+
+def _first_topic(thread_id: str) -> str:
+    """标题兜底：取第一次 present_topics 的第 1 个选题。"""
+    state = get_agent().get_state(_config(thread_id))
+    for message in state.values.get("messages", []):
+        for call in getattr(message, "tool_calls", ()) or ():
+            if call.get("name") == TOPIC_TOOL:
+                topics = _as_topics((call.get("args") or {}).get("topics"))
+                if topics:
+                    return topics[0]
+    return ""
+
+
+def _saved_path(thread_id: str, result: dict[str, Any]) -> str:
+    """save_hexo_post 的 ToolMessage 内容就是落盘路径。"""
+    messages = list(result.get("messages") or [])
+    for message in reversed(messages):
+        if isinstance(message, ToolMessage) and message.name == SAVE_TOOL:
+            content = message.content
+            if isinstance(content, list):
+                content = " ".join(str(part) for part in content)
+            return str(content).strip()
+    state = get_agent().get_state(_config(thread_id))
+    for message in reversed(state.values.get("messages", [])):
+        if isinstance(message, ToolMessage) and message.name == SAVE_TOOL:
+            return str(message.content).strip()
+    return ""
+
+
+def to_state(thread_id: str, result: dict[str, Any]) -> dict[str, Any]:
+    """把一次 invoke 的结果翻译成 SessionState（dict 形式，直接返回给前端）。"""
+    for action in _action_requests(_pending_interrupt(thread_id)):
+        name = action.get("name")
+        args = action.get("args") or {}
+        if name == TOPIC_TOOL:
+            return {
+                "status": "interrupted",
+                "step": "topics",
+                "data": {"topics": _as_topics(args.get("topics"))},
+            }
+        if name == ARTICLE_TOOL:
+            return {
+                "status": "interrupted",
+                "step": "article",
+                "data": {
+                    "title": str(args.get("title") or ""),
+                    "content": str(args.get("content") or ""),
+                },
+            }
+
+    path = _saved_path(thread_id, result)
+    if path:
+        return {"status": "completed", "data": {"file_path": path}}
+    return {
+        "status": "error",
+        "message": "Agent 既没有挂起卡点，也没有保存文件，请重试。",
+    }
+
+
+def start_session(hint: str) -> tuple[str, dict[str, Any]]:
+    thread_id = new_thread_id()
+    result = _run(thread_id, {"messages": [{"role": "user", "content": hint}]})
+    return thread_id, to_state(thread_id, result)
+
+
+def select_topic(thread_id: str, topic: str, extra: str = "") -> dict[str, Any]:
+    _ensure_exists(thread_id)
+    actions = _action_requests(_pending_interrupt(thread_id))
+    if not actions:
+        raise StepMismatch("当前会话没有等待选题的中断。")
+    if not any(a.get("name") == TOPIC_TOOL for a in actions):
+        raise StepMismatch("当前会话等待的不是选题，请刷新状态。")
+    result = _run(
+        thread_id,
+        _respond(actions, {"selected_topic": topic, "extra_notes": (extra or "").strip()}),
+    )
+    return to_state(thread_id, result)
+
+
+def confirm_article(thread_id: str, title: str, content: str) -> dict[str, Any]:
+    _ensure_exists(thread_id)
+    actions = _action_requests(_pending_interrupt(thread_id))
+    if not actions:
+        raise StepMismatch("当前会话没有等待确认初稿的中断。")
+    if not any(a.get("name") == ARTICLE_TOOL for a in actions):
+        raise StepMismatch("当前会话等待的不是初稿确认，请刷新状态。")
+
+    final_title = (title or "").strip() or _first_topic(thread_id) or "未命名文章"
+    result = _run(
+        thread_id,
+        _respond(
+            actions,
+            {"title": final_title, "content": (content or "").strip()},
+        ),
+    )
+    return to_state(thread_id, result)
+
+
+def get_state(thread_id: str) -> dict[str, Any]:
+    _ensure_exists(thread_id)
+    return to_state(thread_id, {})
