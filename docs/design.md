@@ -182,6 +182,7 @@ def build_agent():
             save_hexo_post,
         ],
         system_prompt=SYSTEM_PROMPT,
+        middleware=[CurrentDateMiddleware()],
         interrupt_on={
             "present_topics": True,
             "confirm_article": True,
@@ -193,9 +194,8 @@ def build_agent():
 ## 5. System Prompt `agent/prompts.py`
 
 ```python
-from datetime import datetime
-
-SYSTEM_PROMPT = f"""你是一个中文技术文章写作助手。今天是 {datetime.now().strftime('%Y-%m-%d')}。
+# {date} 占位符由 factory 里的 CurrentDateMiddleware 在每次模型调用时替换为当天日期
+SYSTEM_PROMPT = """你是一个中文技术文章写作助手。今天是 {date}。
 
 严格按流程执行：
 1. 根据用户提示，使用 tavily_search 搜索相关话题。
