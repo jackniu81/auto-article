@@ -1,8 +1,10 @@
 """构建 Deep Agent：4 个工具 + 2 个人工中断 + SqliteSaver 持久化。"""
 
 import sqlite3
+from datetime import datetime
 
 from deepagents import create_deep_agent
+from langchain.agents.middleware import AgentMiddleware
 from langgraph.checkpoint.sqlite import SqliteSaver
 
 from app.agent.prompts import SYSTEM_PROMPT
@@ -22,6 +24,33 @@ INTERRUPT_ON = {
 
 _saver: SqliteSaver | None = None
 _agent = None
+
+DATE_PLACEHOLDER = "{date}"
+
+
+class CurrentDateMiddleware(AgentMiddleware):
+    """每次模型调用前把 System Prompt 里的 {date} 换成当天日期。
+
+    system_prompt 在建图时就固定了，长驻进程里不能用 import 时求值的
+    f-string，否则日期会停留在进程启动那天。
+    """
+
+    def _with_date(self, request):
+        message = request.system_message
+        if message is None or DATE_PLACEHOLDER not in message.text:
+            return request
+        content = message.text.replace(
+            DATE_PLACEHOLDER, datetime.now().strftime("%Y-%m-%d")
+        )
+        return request.override(
+            system_message=message.model_copy(update={"content": content})
+        )
+
+    def wrap_model_call(self, request, handler):
+        return handler(self._with_date(request))
+
+    async def awrap_model_call(self, request, handler):
+        return await handler(self._with_date(request))
 
 
 def get_checkpointer() -> SqliteSaver:
@@ -48,6 +77,7 @@ def build_agent(model=None):
             save_hexo_post,
         ],
         system_prompt=SYSTEM_PROMPT,
+        middleware=[CurrentDateMiddleware()],
         interrupt_on=INTERRUPT_ON,
         checkpointer=get_checkpointer(),
     )
