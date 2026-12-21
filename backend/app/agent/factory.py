@@ -29,7 +29,10 @@ def get_checkpointer() -> SqliteSaver:
     global _saver
     if _saver is None:
         ensure_dirs()
-        conn = sqlite3.connect(str(CHECKPOINT_DB), check_same_thread=False)
+        conn = sqlite3.connect(str(CHECKPOINT_DB), check_same_thread=False, timeout=30.0)
+        conn.execute("PRAGMA journal_mode=WAL;")
+        conn.execute("PRAGMA synchronous=NORMAL;")
+        conn.execute("PRAGMA busy_timeout=30000;")
         _saver = SqliteSaver(conn)
     return _saver
 
