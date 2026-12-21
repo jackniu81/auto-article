@@ -34,6 +34,7 @@ def get_model() -> ChatOpenAI:
             api_key=api_key,
             base_url=BASE_URL,
             temperature=0.7,
+            timeout=60.0,
         )
     return _model
 

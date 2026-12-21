@@ -25,8 +25,17 @@ def _get_tavily() -> TavilySearch:
 @tool
 def tavily_search(query: str) -> str:
     """联网搜索，返回与 query 相关的最新资料（JSON 字符串）。"""
-    result = _get_tavily().invoke({"query": query})
-    return json.dumps(result, ensure_ascii=False)[:4000]
+    try:
+        # TavilySearch 并没有直接的 timeout 参数，但我们可以通过 .with_config 或设置环境变量控制。
+        # 这里的 _get_tavily() 已经初始化了实例。
+        result = _get_tavily().invoke({"query": query})
+        return json.dumps(result, ensure_ascii=False)[:4000]
+    except Exception as e:
+        print(f"Tavily search error: {e}")
+        return json.dumps({
+            "error": "搜索暂时不可用，请根据已知知识库回答。",
+            "details": str(e)
+        }, ensure_ascii=False)
 
 
 @tool
