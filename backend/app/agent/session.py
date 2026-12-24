@@ -15,6 +15,7 @@ from langchain_core.messages import ToolMessage
 from langgraph.types import Command
 
 from app.agent.factory import get_agent
+from app.agent.prompts import apply_template
 from app.config import CHECKPOINT_DB
 
 RECURSION_LIMIT = 80
@@ -148,9 +149,10 @@ def to_state(thread_id: str, result: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def start_session(hint: str) -> tuple[str, dict[str, Any]]:
+def start_session(hint: str, template: str = "") -> tuple[str, dict[str, Any]]:
     thread_id = new_thread_id()
-    result = _run(thread_id, {"messages": [{"role": "user", "content": hint}]})
+    effective = apply_template(hint, template)
+    result = _run(thread_id, {"messages": [{"role": "user", "content": effective}]})
     return thread_id, to_state(thread_id, result)
 
 

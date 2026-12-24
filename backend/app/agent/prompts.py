@@ -10,7 +10,8 @@ SYSTEM_PROMPT = """你是一个中文技术文章写作助手。今天是 {date}
 3. 调用后你会被中断。恢复时你会收到一段 JSON 文本，形如
    {"selected_topic": "...", "extra_notes": "..."}。
    按 selected_topic 撰写文章；若 extra_notes 非空，必须体现其中的要求。
-4. 写出完整初稿：中文 Markdown，1500 字以上，包含小标题、代码块或列表等结构，
+4. 写出完整初稿：中文 Markdown，篇幅与结构按用户消息里的写作要求执行
+   （未指定时 1500 字以上），包含小标题、代码块或列表等结构，
    然后调用 confirm_article(title=..., content=...) 展示给人。
 5. 调用后你会被中断。恢复时你会收到一段 JSON 文本，形如
    {"title": "...", "content": "..."}，这是人工编辑后的最终稿。
@@ -25,3 +26,38 @@ SYSTEM_PROMPT = """你是一个中文技术文章写作助手。今天是 {date}
 - 不要自行发布文章。本系统没有发布能力，也不要询问发布平台。
 - 不要向用户解释内部流程或工具名称之外的系统细节。
 """
+
+# 写作模板：id -> 展示名 + 追加到用户提示词末尾的风格要求。
+# "default" 不追加任何内容。
+ARTICLE_TEMPLATES: dict[str, dict[str, str]] = {
+    "default": {"name": "不限风格", "instruction": ""},
+    "deep-dive": {
+        "name": "深度解析",
+        "instruction": (
+            "写作要求：深度解析型文章。3000 字以上，讲清原理与权衡，"
+            "包含方案对比、适用场景、常见坑点，避免泛泛而谈。"
+        ),
+    },
+    "quickstart": {
+        "name": "快速上手",
+        "instruction": (
+            "写作要求：快速上手型文章。1000 字左右，直奔主题，"
+            "步骤精简、结论先行，减少铺垫。"
+        ),
+    },
+    "tutorial": {
+        "name": "手把手教程",
+        "instruction": (
+            "写作要求：手把手教程型文章。分步骤推进，每步配可运行的"
+            "代码示例与预期输出，读者照做即可完成。"
+        ),
+    },
+}
+
+
+def apply_template(hint: str, template_id: str) -> str:
+    """把选中的写作模板要求拼到提示词末尾；未知 id 按 default 处理。"""
+    instruction = ARTICLE_TEMPLATES.get(template_id, {}).get("instruction", "")
+    if not instruction:
+        return hint
+    return f"{hint}\n\n{instruction}"

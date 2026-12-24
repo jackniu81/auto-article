@@ -7,6 +7,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
 from app.agent import session
+from app.agent.prompts import ARTICLE_TEMPLATES
 from app.services import post_store, wechatsync
 from app.services.hint_store import read_last_hint, write_last_hint
 
@@ -15,6 +16,7 @@ router = APIRouter(prefix="/api")
 
 class HintRequest(BaseModel):
     hint: str = Field(min_length=1, description="创作提示词")
+    template: str = Field(default="", description="写作模板 id")
 
 
 class SessionCreated(BaseModel):
@@ -62,14 +64,27 @@ def get_last_hint() -> HintResponse:
     return HintResponse(hint=read_last_hint())
 
 
+@router.get("/templates")
+def list_templates() -> dict[str, Any]:
+    return {
+        "templates": [
+            {"id": tid, "name": tpl["name"]}
+            for tid, tpl in ARTICLE_TEMPLATES.items()
+        ]
+    }
+
+
 @router.post("/session", response_model=SessionCreated)
 def create_session(payload: HintRequest) -> SessionCreated:
     hint = payload.hint.strip()
     if not hint:
         raise HTTPException(status_code=400, detail="提示词不能为空。")
+    template = payload.template.strip()
+    if template and template not in ARTICLE_TEMPLATES:
+        raise HTTPException(status_code=400, detail="未知的写作模板。")
     write_last_hint(hint)
     try:
-        thread_id, state = session.start_session(hint)
+        thread_id, state = session.start_session(hint, template)
     except Exception as exc:  # noqa: BLE001
         return SessionCreated(
             thread_id="",
