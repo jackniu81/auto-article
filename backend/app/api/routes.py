@@ -7,7 +7,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
 from app.agent import session
-from app.services import wechatsync
+from app.services import post_store, wechatsync
 from app.services.hint_store import read_last_hint, write_last_hint
 
 router = APIRouter(prefix="/api")
@@ -86,6 +86,19 @@ def select_topic(thread_id: str, payload: SelectTopicRequest) -> dict[str, Any]:
 @router.post("/session/{thread_id}/confirm-article")
 def confirm_article(thread_id: str, payload: ConfirmArticleRequest) -> dict[str, Any]:
     return _guard(session.confirm_article, thread_id, payload.title, payload.content)
+
+
+@router.get("/posts")
+def list_posts() -> dict[str, Any]:
+    return {"posts": post_store.list_posts()}
+
+
+@router.get("/posts/{filename}")
+def get_post(filename: str) -> dict[str, Any]:
+    try:
+        return post_store.read_post(filename)
+    except (ValueError, FileNotFoundError) as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from None
 
 
 @router.get("/publish/platforms")

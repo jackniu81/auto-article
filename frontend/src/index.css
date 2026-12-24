@@ -260,3 +260,41 @@ button.link {
   font-weight: 600;
   margin: 8px 0 12px;
 }
+
+.post-item {
+  width: 100%;
+  background: #fff;
+  text-align: left;
+  font: inherit;
+}
+
+.post-detail {
+  margin-top: 8px;
+}
+
+.post-detail h2 {
+  font-size: 17px;
+  margin: 0 0 6px;
+}
+
+.post-content {
+  background: #f8fafc;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 14px 16px;
+  font-size: 13px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 480px;
+  overflow: auto;
+}
+
+.nav-link {
+  border: none;
+  background: none;
+  color: var(--primary);
+  font-size: 13px;
+  cursor: pointer;
+  text-decoration: underline;
+}

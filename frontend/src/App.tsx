@@ -4,6 +4,7 @@ import { confirmArticle, createSession, selectTopic } from "./api/client";
 import ArticleStep from "./components/ArticleStep";
 import DoneStep from "./components/DoneStep";
 import HintStep from "./components/HintStep";
+import PostsPage from "./components/PostsPage";
 import TopicStep from "./components/TopicStep";
 import type { Page, SessionState } from "./types";
 
@@ -17,8 +18,10 @@ function currentStep(page: Page): number {
       return 1;
     case "article":
       return 2;
-    default:
+    case "done":
       return 3;
+    default:
+      return -1;
   }
 }
 
@@ -116,6 +119,11 @@ export default function App() {
             </li>
           ))}
         </ol>
+        {page.name !== "posts" && (
+          <button className="nav-link" onClick={() => setPage({ name: "posts" })}>
+            历史文章
+          </button>
+        )}
       </header>
 
       <main className="stage">
@@ -152,6 +160,9 @@ export default function App() {
             threadId={page.threadId}
             onRestart={restart}
           />
+        )}
+        {page.name === "posts" && (
+          <PostsPage onBack={() => setPage({ name: "hint" })} />
         )}
       </main>
     </div>
