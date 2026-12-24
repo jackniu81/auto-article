@@ -1,6 +1,7 @@
 """Agent 可用的全部工具：搜索 + 2 个人工卡点 + 1 个确定性落盘。不做任何发布。"""
 
 import json
+import logging
 import os
 
 from langchain_core.tools import tool
@@ -9,6 +10,8 @@ from langchain_tavily import TavilySearch
 from app.services.hexo_writer import write_post
 
 _tavily: TavilySearch | None = None
+
+logger = logging.getLogger("article_pipeline.tools")
 
 
 def _get_tavily() -> TavilySearch:
@@ -31,7 +34,7 @@ def tavily_search(query: str) -> str:
         result = _get_tavily().invoke({"query": query})
         return json.dumps(result, ensure_ascii=False)[:4000]
     except Exception as e:
-        print(f"Tavily search error: {e}")
+        logger.warning("tavily_search failed: %s: %s", type(e).__name__, e)
         return json.dumps({
             "error": "搜索暂时不可用，请根据已知知识库回答。",
             "details": str(e)

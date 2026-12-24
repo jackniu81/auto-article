@@ -26,9 +26,9 @@ backend/
 │   ├── services/
 │   │   ├── hint_store.py  # 上次提示词
 │   │   └── hexo_writer.py # 确定性 Hexo 落盘
-│   └── api/routes.py      # 5 个 HTTP 接口
+│   └── api/routes.py      # HTTP 接口（会话 / 选题 / 文章 / 发布 / 文章管理）
 ├── scripts/test_agent_flow.py
-├── data/                  # last_hint.txt、checkpoints.sqlite
+├── data/                  # last_hint.txt、checkpoints.sqlite、app.log（运行日志，滚动 3×2MB）
 └── posts/                 # 生成的 Hexo .md
 frontend/
 └── src/{App.tsx,types.ts,api/client.ts,components/*,PostsPage.tsx}
