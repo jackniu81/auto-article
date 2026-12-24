@@ -1,4 +1,10 @@
-import { errorMessage, type SessionCreated, type SessionState } from "../types";
+import {
+  errorMessage,
+  type PlatformInfo,
+  type PublishResponse,
+  type SessionCreated,
+  type SessionState,
+} from "../types";
 
 const BASE = "/api";
 
@@ -49,5 +55,23 @@ export function confirmArticle(
   return request<SessionState>(`/session/${threadId}/confirm-article`, {
     method: "POST",
     body: JSON.stringify({ title, content }),
+  });
+}
+
+export function getPublishPlatforms(): Promise<{
+  status?: string;
+  message?: string;
+  platforms?: PlatformInfo[];
+}> {
+  return request("/publish/platforms");
+}
+
+export function publishSession(
+  threadId: string,
+  platforms: string[],
+): Promise<PublishResponse> {
+  return request<PublishResponse>(`/session/${threadId}/publish`, {
+    method: "POST",
+    body: JSON.stringify({ platforms }),
   });
 }

@@ -15,7 +15,34 @@ export type Page =
   | { name: "hint" }
   | { name: "topics"; threadId: string; topics: string[] }
   | { name: "article"; threadId: string; title: string; content: string }
-  | { name: "done"; filePath: string };
+  | { name: "done"; threadId: string; filePath: string };
+
+export interface PlatformInfo {
+  id: string;
+  name: string;
+  isAuthenticated?: boolean;
+  username?: string;
+}
+
+export interface PublishPlatformResult {
+  platform?: string;
+  success?: boolean;
+  postUrl?: string;
+  error?: string;
+  draftOnly?: boolean;
+}
+
+export interface PublishResponse {
+  status: "ok" | "error";
+  message?: string;
+  result?: {
+    success?: boolean;
+    syncId?: string;
+    successCount?: number;
+    failedCount?: number;
+    results?: PublishPlatformResult[];
+  };
+}
 
 /** 后端 404/409 时返回 {detail: string}，其余异常统一收敛成 error state */
 export function errorMessage(raw: unknown): string {

@@ -1,11 +1,13 @@
 """HTTP 接口：会话创建、状态查询、两次人工恢复。"""
 
+import subprocess
 from typing import Any, Literal
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
 from app.agent import session
+from app.services import wechatsync
 from app.services.hint_store import read_last_hint, write_last_hint
 
 router = APIRouter(prefix="/api")
@@ -28,6 +30,10 @@ class SelectTopicRequest(BaseModel):
 class ConfirmArticleRequest(BaseModel):
     title: str = ""
     content: str = ""
+
+
+class PublishRequest(BaseModel):
+    platforms: list[str] = Field(default_factory=list)
 
 
 class HintResponse(BaseModel):
@@ -80,6 +86,38 @@ def select_topic(thread_id: str, payload: SelectTopicRequest) -> dict[str, Any]:
 @router.post("/session/{thread_id}/confirm-article")
 def confirm_article(thread_id: str, payload: ConfirmArticleRequest) -> dict[str, Any]:
     return _guard(session.confirm_article, thread_id, payload.title, payload.content)
+
+
+@router.get("/publish/platforms")
+def publish_platforms() -> dict[str, Any]:
+    """列出 Wechatsync 支持的平台及登录状态；CLI 未安装时返回 error。"""
+    try:
+        return wechatsync.list_platforms()
+    except wechatsync.PublishUnavailable as exc:
+        return {"status": "error", "message": str(exc)}
+    except Exception as exc:  # noqa: BLE001
+        return {"status": "error", "message": f"{type(exc).__name__}: {exc}"}
+
+
+@router.post("/session/{thread_id}/publish")
+def publish_session(thread_id: str, payload: PublishRequest) -> dict[str, Any]:
+    """把该会话已保存的文章同步到 Wechatsync 平台（草稿）。"""
+    state = _guard(session.get_state, thread_id)
+    if state.get("status") != "completed":
+        return {
+            "status": "error",
+            "message": "会话尚未完成保存，无法发布。",
+        }
+    file_path = state.get("data", {}).get("file_path", "")
+    try:
+        result = wechatsync.sync_file(file_path, platforms=payload.platforms or None)
+    except (wechatsync.PublishUnavailable, FileNotFoundError, ValueError) as exc:
+        return {"status": "error", "message": str(exc)}
+    except subprocess.TimeoutExpired:
+        return {"status": "error", "message": "wechatsync 同步超时，请检查 Chrome 扩展连接。"}
+    except Exception as exc:  # noqa: BLE001
+        return {"status": "error", "message": f"{type(exc).__name__}: {exc}"}
+    return {"status": "ok", "result": result}
 
 
 @router.get("/health")

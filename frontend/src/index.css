@@ -254,3 +254,9 @@ button.link {
   font-family: "JetBrains Mono", Consolas, monospace;
   color: var(--text);
 }
+
+.publish-title {
+  font-size: 15px;
+  font-weight: 600;
+  margin: 8px 0 12px;
+}
