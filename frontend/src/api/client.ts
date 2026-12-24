@@ -62,6 +62,16 @@ export function selectTopic(
   });
 }
 
+export function regenerateTopics(
+  threadId: string,
+  feedback: string,
+): Promise<SessionState> {
+  return request<SessionState>(`/session/${threadId}/regenerate-topics`, {
+    method: "POST",
+    body: JSON.stringify({ feedback }),
+  });
+}
+
 export function confirmArticle(
   threadId: string,
   title: string,

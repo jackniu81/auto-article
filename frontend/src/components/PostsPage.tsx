@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 
 import { deletePost, getPost, listPosts, updatePost } from "../api/client";
+import MarkdownPreview from "./MarkdownPreview";
 import type { PostDetail, PostSummary } from "../types";
 
 interface Props {
@@ -131,7 +132,9 @@ export default function PostsPage({ onBack }: Props) {
             {detail.date} · {detail.file}
             {detail.tags.length > 0 && ` · 标签：${detail.tags.join("、")}`}
           </p>
-          <pre className="post-content">{detail.content}</pre>
+          <div className="post-content markdown-body">
+            <MarkdownPreview content={detail.content} />
+          </div>
           <div className="post-actions">
             <button className="primary" onClick={startEdit}>
               编辑

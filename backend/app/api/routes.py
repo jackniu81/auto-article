@@ -29,6 +29,10 @@ class SelectTopicRequest(BaseModel):
     extra: str = ""
 
 
+class RegenerateTopicsRequest(BaseModel):
+    feedback: str = ""
+
+
 class ConfirmArticleRequest(BaseModel):
     title: str = ""
     content: str = ""
@@ -110,6 +114,11 @@ def get_session_state(thread_id: str) -> dict[str, Any]:
 @router.post("/session/{thread_id}/select-topic")
 def select_topic(thread_id: str, payload: SelectTopicRequest) -> dict[str, Any]:
     return _guard(session.select_topic, thread_id, payload.topic.strip(), payload.extra)
+
+
+@router.post("/session/{thread_id}/regenerate-topics")
+def regenerate_topics(thread_id: str, payload: RegenerateTopicsRequest) -> dict[str, Any]:
+    return _guard(session.regenerate_topics, thread_id, payload.feedback)
 
 
 @router.post("/session/{thread_id}/confirm-article")
