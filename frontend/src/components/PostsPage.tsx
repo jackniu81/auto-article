@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-import { getPost, listPosts } from "../api/client";
+import { deletePost, getPost, listPosts, updatePost } from "../api/client";
 import type { PostDetail, PostSummary } from "../types";
 
 interface Props {
@@ -12,24 +12,74 @@ export default function PostsPage({ onBack }: Props) {
   const [error, setError] = useState("");
   const [detail, setDetail] = useState<PostDetail | null>(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [editTitle, setEditTitle] = useState("");
+  const [editContent, setEditContent] = useState("");
+  const [saving, setSaving] = useState(false);
 
-  useEffect(() => {
+  const refreshList = () =>
     listPosts()
       .then((res) => setPosts(res.posts))
       .catch((err) =>
         setError(err instanceof Error ? err.message : String(err)),
       );
+
+  useEffect(() => {
+    void refreshList();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const open = async (file: string) => {
     setLoadingDetail(true);
     setDetail(null);
+    setEditing(false);
     try {
       setDetail(await getPost(file));
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
       setLoadingDetail(false);
+    }
+  };
+
+  const startEdit = () => {
+    if (!detail) return;
+    setEditTitle(detail.title);
+    setEditContent(detail.content);
+    setEditing(true);
+  };
+
+  const save = async () => {
+    if (!detail || saving) return;
+    setSaving(true);
+    try {
+      const updated = await updatePost(
+        detail.file,
+        editTitle.trim(),
+        editContent,
+      );
+      setDetail(updated);
+      setEditing(false);
+      void refreshList();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const remove = async () => {
+    if (!detail) return;
+    if (!window.confirm(`确定删除《${detail.title}》吗？此操作不可恢复。`)) {
+      return;
+    }
+    try {
+      await deletePost(detail.file);
+      setDetail(null);
+      setEditing(false);
+      void refreshList();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
     }
   };
 
@@ -74,7 +124,7 @@ export default function PostsPage({ onBack }: Props) {
 
       {loadingDetail && <p className="hint">正在读取正文…</p>}
 
-      {detail && (
+      {detail && !editing && (
         <div className="post-detail">
           <h2>{detail.title}</h2>
           <p className="hint">
@@ -82,6 +132,54 @@ export default function PostsPage({ onBack }: Props) {
             {detail.tags.length > 0 && ` · 标签：${detail.tags.join("、")}`}
           </p>
           <pre className="post-content">{detail.content}</pre>
+          <div className="post-actions">
+            <button className="primary" onClick={startEdit}>
+              编辑
+            </button>
+            <button className="link" onClick={() => void remove()}>
+              删除
+            </button>
+          </div>
+        </div>
+      )}
+
+      {detail && editing && (
+        <div className="post-detail">
+          <label className="field">
+            <span>标题</span>
+            <input
+              className="input"
+              value={editTitle}
+              onChange={(event) => setEditTitle(event.target.value)}
+              disabled={saving}
+            />
+          </label>
+          <label className="field">
+            <span>正文（Markdown，{editContent.length} 字符）</span>
+            <textarea
+              className="textarea article-body"
+              value={editContent}
+              rows={20}
+              onChange={(event) => setEditContent(event.target.value)}
+              disabled={saving}
+            />
+          </label>
+          <div className="post-actions">
+            <button
+              className="primary"
+              onClick={() => void save()}
+              disabled={saving || !editContent.trim()}
+            >
+              {saving ? "正在保存…" : "保存修改"}
+            </button>
+            <button
+              className="nav-link"
+              onClick={() => setEditing(false)}
+              disabled={saving}
+            >
+              取消
+            </button>
+          </div>
         </div>
       )}
 
