@@ -4,3 +4,4 @@ backend/data/checkpoints.sqlite-wal
 
 # Unclassified root lockfile
 package-lock.json
+todo.md

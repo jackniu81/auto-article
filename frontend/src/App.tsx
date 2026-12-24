@@ -46,7 +46,7 @@ export default function App() {
       return;
     }
     if (state.status === "completed") {
-      setPage({ name: "done", filePath: state.data.file_path });
+      setPage({ name: "done", threadId, filePath: state.data.file_path });
       return;
     }
     setError(state.message);
@@ -146,7 +146,13 @@ export default function App() {
             onConfirm={handleConfirmArticle}
           />
         )}
-        {page.name === "done" && <DoneStep filePath={page.filePath} onRestart={restart} />}
+        {page.name === "done" && (
+          <DoneStep
+            filePath={page.filePath}
+            threadId={page.threadId}
+            onRestart={restart}
+          />
+        )}
       </main>
     </div>
   );
