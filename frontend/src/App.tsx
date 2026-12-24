@@ -1,10 +1,16 @@
 import { useState } from "react";
 
-import { confirmArticle, createSession, selectTopic } from "./api/client";
+import {
+  confirmArticle,
+  createSession,
+  getSessionState,
+  selectTopic,
+} from "./api/client";
 import ArticleStep from "./components/ArticleStep";
 import DoneStep from "./components/DoneStep";
 import HintStep from "./components/HintStep";
 import PostsPage from "./components/PostsPage";
+import SessionsPage from "./components/SessionsPage";
 import TopicStep from "./components/TopicStep";
 import type { Page, SessionState } from "./types";
 
@@ -98,6 +104,18 @@ export default function App() {
     }
   };
 
+  const handleResume = async (threadId: string) => {
+    setBusy(true);
+    setError("");
+    try {
+      applyState(threadId, await getSessionState(threadId));
+    } catch (err) {
+      setError(readable(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const restart = () => {
     setError("");
     setPage({ name: "hint" });
@@ -119,11 +137,21 @@ export default function App() {
             </li>
           ))}
         </ol>
-        {page.name !== "posts" && (
-          <button className="nav-link" onClick={() => setPage({ name: "posts" })}>
-            历史文章
-          </button>
-        )}
+        <span className="topbar-links">
+          {page.name !== "sessions" && (
+            <button
+              className="nav-link"
+              onClick={() => setPage({ name: "sessions" })}
+            >
+              会话记录
+            </button>
+          )}
+          {page.name !== "posts" && (
+            <button className="nav-link" onClick={() => setPage({ name: "posts" })}>
+              历史文章
+            </button>
+          )}
+        </span>
       </header>
 
       <main className="stage">
@@ -163,6 +191,13 @@ export default function App() {
         )}
         {page.name === "posts" && (
           <PostsPage onBack={() => setPage({ name: "hint" })} />
+        )}
+        {page.name === "sessions" && (
+          <SessionsPage
+            busy={busy}
+            onResume={(threadId) => void handleResume(threadId)}
+            onBack={() => setPage({ name: "hint" })}
+          />
         )}
       </main>
     </div>

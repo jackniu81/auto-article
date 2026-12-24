@@ -7,6 +7,7 @@
 """
 
 import json
+import sqlite3
 import uuid
 from typing import Any
 
@@ -14,6 +15,7 @@ from langchain_core.messages import ToolMessage
 from langgraph.types import Command
 
 from app.agent.factory import get_agent
+from app.config import CHECKPOINT_DB
 
 RECURSION_LIMIT = 80
 TOPIC_TOOL = "present_topics"
@@ -188,3 +190,60 @@ def confirm_article(thread_id: str, title: str, content: str) -> dict[str, Any]:
 def get_state(thread_id: str) -> dict[str, Any]:
     _ensure_exists(thread_id)
     return to_state(thread_id, {})
+
+
+def _all_thread_ids() -> list[str]:
+    """从 checkpoints 库枚举所有 thread_id；库不存在或表缺失时返回空。"""
+    if not CHECKPOINT_DB.exists():
+        return []
+    try:
+        conn = sqlite3.connect(
+            f"file:{CHECKPOINT_DB}?mode=ro", uri=True, timeout=5.0
+        )
+        try:
+            rows = conn.execute(
+                "SELECT DISTINCT thread_id FROM checkpoints"
+            ).fetchall()
+        finally:
+            conn.close()
+    except sqlite3.Error:
+        return []
+    return [str(row[0]) for row in rows]
+
+
+def _first_hint(messages: list[Any]) -> str:
+    """取第一条用户消息作为会话摘要，超长截断。"""
+    for message in messages:
+        role = getattr(message, "type", None) or (
+            message.get("role") if isinstance(message, dict) else None
+        )
+        if role in ("human", "user"):
+            content = getattr(message, "content", None)
+            if content is None and isinstance(message, dict):
+                content = message.get("content")
+            text = str(content).strip()
+            return text[:80] + ("…" if len(text) > 80 else "")
+    return ""
+
+
+def list_sessions() -> list[dict[str, Any]]:
+    """列出所有已持久化会话及其当前状态，按最近活动倒序。"""
+    sessions: list[dict[str, Any]] = []
+    for thread_id in _all_thread_ids():
+        try:
+            snap = get_agent().get_state(_config(thread_id))
+        except Exception:  # noqa: BLE001 - 单个会话状态损坏不影响列表
+            continue
+        values = snap.values or {}
+        if not values.get("messages"):
+            continue
+        sessions.append(
+            {
+                "thread_id": thread_id,
+                "hint": _first_hint(values["messages"]),
+                "updated": str(getattr(snap, "created_at", "") or ""),
+                "state": to_state(thread_id, {}),
+            }
+        )
+    sessions.sort(key=lambda s: s["updated"], reverse=True)
+    return sessions
