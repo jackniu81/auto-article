@@ -1,5 +1,6 @@
 """HTTP 接口：会话创建、状态查询、两次人工恢复。"""
 
+import logging
 import subprocess
 from typing import Any, Literal
 
@@ -12,6 +13,8 @@ from app.services import post_store, wechatsync
 from app.services.hint_store import read_last_hint, write_last_hint
 
 router = APIRouter(prefix="/api")
+
+logger = logging.getLogger("article_pipeline.api")
 
 
 class HintRequest(BaseModel):
@@ -60,6 +63,7 @@ def _guard(fn, *args, **kwargs) -> dict[str, Any]:
     except session.StepMismatch as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from None
     except Exception as exc:  # noqa: BLE001 - 任何 Agent/网络异常都转成可读文案
+        logger.warning("request failed: %s: %s", type(exc).__name__, exc)
         return {"status": "error", "message": f"{type(exc).__name__}: {exc}"}
 
 

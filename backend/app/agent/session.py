@@ -7,7 +7,9 @@
 """
 
 import json
+import logging
 import sqlite3
+import time
 import uuid
 from typing import Any
 
@@ -22,6 +24,12 @@ RECURSION_LIMIT = 80
 TOPIC_TOOL = "present_topics"
 ARTICLE_TOOL = "confirm_article"
 SAVE_TOOL = "save_hexo_post"
+
+# Agent 调用失败时的重试策略：最多 2 次尝试，间隔 2 秒
+INVOKE_MAX_ATTEMPTS = 2
+INVOKE_RETRY_DELAY = 2.0
+
+logger = logging.getLogger("article_pipeline.session")
 
 
 class SessionNotFound(Exception):
@@ -43,8 +51,51 @@ def _config(thread_id: str) -> dict[str, Any]:
     }
 
 
+def _last_usage(result: dict[str, Any]) -> dict[str, int] | None:
+    """取本次 invoke 里最后一次模型调用的 token 用量。"""
+    for message in reversed(result.get("messages") or []):
+        usage = getattr(message, "usage_metadata", None)
+        if usage:
+            return {
+                "input": int(usage.get("input_tokens") or 0),
+                "output": int(usage.get("output_tokens") or 0),
+                "total": int(usage.get("total_tokens") or 0),
+            }
+    return None
+
+
 def _run(thread_id: str, payload: Any) -> dict[str, Any]:
-    return get_agent().invoke(payload, config=_config(thread_id))
+    """调用 Agent 图：失败重试一次，记录耗时与 token 用量。"""
+    last_exc: Exception | None = None
+    for attempt in range(1, INVOKE_MAX_ATTEMPTS + 1):
+        started = time.monotonic()
+        try:
+            result = get_agent().invoke(payload, config=_config(thread_id))
+        except Exception as exc:  # noqa: BLE001 - 统一走重试/上抛
+            last_exc = exc
+            elapsed = time.monotonic() - started
+            logger.warning(
+                "agent invoke failed thread=%s attempt=%s/%s elapsed=%.1fs error=%s: %s",
+                thread_id[:8], attempt, INVOKE_MAX_ATTEMPTS, elapsed,
+                type(exc).__name__, exc,
+            )
+            if attempt < INVOKE_MAX_ATTEMPTS:
+                time.sleep(INVOKE_RETRY_DELAY)
+            continue
+        elapsed = time.monotonic() - started
+        usage = _last_usage(result)
+        if usage:
+            logger.info(
+                "agent invoke ok thread=%s attempt=%s elapsed=%.1fs tokens=%s",
+                thread_id[:8], attempt, elapsed, usage,
+            )
+        else:
+            logger.info(
+                "agent invoke ok thread=%s attempt=%s elapsed=%.1fs",
+                thread_id[:8], attempt, elapsed,
+            )
+        return result
+    raise last_exc  # type: ignore[misc]
 
 
 def _as_topics(raw: Any) -> list[str]:
@@ -149,11 +200,22 @@ def to_state(thread_id: str, result: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _log_step(step: str, thread_id: str, started: float, state: dict[str, Any]) -> None:
+    detail = state.get("step") or state.get("status")
+    logger.info(
+        "step=%s thread=%s -> %s elapsed=%.1fs",
+        step, thread_id[:8], detail, time.monotonic() - started,
+    )
+
+
 def start_session(hint: str, template: str = "") -> tuple[str, dict[str, Any]]:
     thread_id = new_thread_id()
+    started = time.monotonic()
     effective = apply_template(hint, template)
     result = _run(thread_id, {"messages": [{"role": "user", "content": effective}]})
-    return thread_id, to_state(thread_id, result)
+    state = to_state(thread_id, result)
+    _log_step("start_session", thread_id, started, state)
+    return thread_id, state
 
 
 def select_topic(thread_id: str, topic: str, extra: str = "") -> dict[str, Any]:
@@ -163,11 +225,14 @@ def select_topic(thread_id: str, topic: str, extra: str = "") -> dict[str, Any]:
         raise StepMismatch("当前会话没有等待选题的中断。")
     if not any(a.get("name") == TOPIC_TOOL for a in actions):
         raise StepMismatch("当前会话等待的不是选题，请刷新状态。")
+    started = time.monotonic()
     result = _run(
         thread_id,
         _respond(actions, {"selected_topic": topic, "extra_notes": (extra or "").strip()}),
     )
-    return to_state(thread_id, result)
+    state = to_state(thread_id, result)
+    _log_step("select_topic", thread_id, started, state)
+    return state
 
 
 def regenerate_topics(thread_id: str, feedback: str = "") -> dict[str, Any]:
@@ -178,6 +243,7 @@ def regenerate_topics(thread_id: str, feedback: str = "") -> dict[str, Any]:
         raise StepMismatch("当前会话没有等待选题的中断。")
     if not any(a.get("name") == TOPIC_TOOL for a in actions):
         raise StepMismatch("当前会话等待的不是选题，请刷新状态。")
+    started = time.monotonic()
     result = _run(
         thread_id,
         _respond(
@@ -185,7 +251,9 @@ def regenerate_topics(thread_id: str, feedback: str = "") -> dict[str, Any]:
             {"action": "regenerate_topics", "feedback": (feedback or "").strip()},
         ),
     )
-    return to_state(thread_id, result)
+    state = to_state(thread_id, result)
+    _log_step("regenerate_topics", thread_id, started, state)
+    return state
 
 
 def confirm_article(thread_id: str, title: str, content: str) -> dict[str, Any]:
@@ -197,6 +265,7 @@ def confirm_article(thread_id: str, title: str, content: str) -> dict[str, Any]:
         raise StepMismatch("当前会话等待的不是初稿确认，请刷新状态。")
 
     final_title = (title or "").strip() or _first_topic(thread_id) or "未命名文章"
+    started = time.monotonic()
     result = _run(
         thread_id,
         _respond(
@@ -204,7 +273,9 @@ def confirm_article(thread_id: str, title: str, content: str) -> dict[str, Any]:
             {"title": final_title, "content": (content or "").strip()},
         ),
     )
-    return to_state(thread_id, result)
+    state = to_state(thread_id, result)
+    _log_step("confirm_article", thread_id, started, state)
+    return state
 
 
 def get_state(thread_id: str) -> dict[str, Any]:
