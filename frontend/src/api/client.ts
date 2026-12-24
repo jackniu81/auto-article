@@ -1,5 +1,6 @@
 import {
   errorMessage,
+  type ArticleTemplate,
   type PlatformInfo,
   type SessionSummary,
   type PostDetail,
@@ -28,10 +29,17 @@ export function getLastHint(): Promise<{ hint: string }> {
   return request<{ hint: string }>("/hint/last");
 }
 
-export function createSession(hint: string): Promise<SessionCreated> {
+export function listTemplates(): Promise<{ templates: ArticleTemplate[] }> {
+  return request<{ templates: ArticleTemplate[] }>("/templates");
+}
+
+export function createSession(
+  hint: string,
+  template: string,
+): Promise<SessionCreated> {
   return request<SessionCreated>("/session", {
     method: "POST",
-    body: JSON.stringify({ hint }),
+    body: JSON.stringify({ hint, template }),
   });
 }
 

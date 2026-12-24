@@ -61,11 +61,11 @@ export default function App() {
     setError(state.message);
   };
 
-  const handleStart = async (hint: string) => {
+  const handleStart = async (hint: string, template: string) => {
     setBusy(true);
     setError("");
     try {
-      const { thread_id, state } = await createSession(hint);
+      const { thread_id, state } = await createSession(hint, template);
       if (state.status === "error" || !thread_id) {
         setError(state.status === "error" ? state.message : "后端未返回会话 ID。");
         return;
@@ -164,7 +164,9 @@ export default function App() {
           </div>
         )}
 
-        {page.name === "hint" && <HintStep busy={busy} onStart={handleStart} />}
+        {page.name === "hint" && (
+          <HintStep busy={busy} onStart={handleStart} />
+        )}
         {page.name === "topics" && (
           <TopicStep
             key={page.threadId}

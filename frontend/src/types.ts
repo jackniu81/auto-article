@@ -13,6 +13,11 @@ export interface SessionSummary {
   state: SessionState;
 }
 
+export interface ArticleTemplate {
+  id: string;
+  name: string;
+}
+
 export interface SessionCreated {
   thread_id: string;
   state: SessionState;
