@@ -31,7 +31,7 @@ backend/
 ├── data/                  # last_hint.txt、checkpoints.sqlite
 └── posts/                 # 生成的 Hexo .md
 frontend/
-└── src/{App.tsx,types.ts,api/client.ts,components/*}
+└── src/{App.tsx,types.ts,api/client.ts,components/*,PostsPage.tsx}
 ```
 
 ## 1. 环境变量
@@ -74,6 +74,8 @@ uv run uvicorn app.main:app --reload --port 8000
 | POST | `/api/session/{thread_id}/confirm-article` | `{"title": "...", "content": "..."}` | `SessionState` |
 | GET | `/api/publish/platforms` | — | `{total, platforms:[{id,name,isAuthenticated,username}]}` 或 `{status:"error"}` |
 | POST | `/api/session/{thread_id}/publish` | `{"platforms": ["zhihu","juejin"]}`（可空，用默认） | `{status:"ok", result:{...}}` 或 `{status:"error", message}` |
+| GET | `/api/posts` | — | `{"posts": [{file,title,date,tags,categories,modified}]}` |
+| GET | `/api/posts/{filename}` | — | `{file,title,date,tags,categories,content}`（正文不含 front matter） |
 
 `SessionState` 是四选一：`interrupted/topics`、`interrupted/article`、`completed`（带 `file_path`）、`error`（带 `message`）。
 未知 `thread_id` 返回 404，卡点不匹配返回 409，Agent/网络异常返回 `{"status":"error","message":"..."}`。

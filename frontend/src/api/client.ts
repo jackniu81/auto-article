@@ -1,6 +1,8 @@
 import {
   errorMessage,
   type PlatformInfo,
+  type PostDetail,
+  type PostSummary,
   type PublishResponse,
   type SessionCreated,
   type SessionState,
@@ -74,4 +76,12 @@ export function publishSession(
     method: "POST",
     body: JSON.stringify({ platforms }),
   });
+}
+
+export function listPosts(): Promise<{ posts: PostSummary[] }> {
+  return request<{ posts: PostSummary[] }>("/posts");
+}
+
+export function getPost(filename: string): Promise<PostDetail> {
+  return request<PostDetail>(`/posts/${encodeURIComponent(filename)}`);
 }

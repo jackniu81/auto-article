@@ -15,7 +15,8 @@ export type Page =
   | { name: "hint" }
   | { name: "topics"; threadId: string; topics: string[] }
   | { name: "article"; threadId: string; title: string; content: string }
-  | { name: "done"; threadId: string; filePath: string };
+  | { name: "done"; threadId: string; filePath: string }
+  | { name: "posts" };
 
 export interface PlatformInfo {
   id: string;
@@ -30,6 +31,19 @@ export interface PublishPlatformResult {
   postUrl?: string;
   error?: string;
   draftOnly?: boolean;
+}
+
+export interface PostSummary {
+  file: string;
+  title: string;
+  date: string;
+  tags: string[];
+  categories: string[];
+  modified: number;
+}
+
+export interface PostDetail extends Omit<PostSummary, "modified"> {
+  content: string;
 }
 
 export interface PublishResponse {
