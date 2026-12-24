@@ -170,6 +170,24 @@ def select_topic(thread_id: str, topic: str, extra: str = "") -> dict[str, Any]:
     return to_state(thread_id, result)
 
 
+def regenerate_topics(thread_id: str, feedback: str = "") -> dict[str, Any]:
+    """用户对选题不满意：让 Agent 重新生成一批选题（会再次中断在 topics）。"""
+    _ensure_exists(thread_id)
+    actions = _action_requests(_pending_interrupt(thread_id))
+    if not actions:
+        raise StepMismatch("当前会话没有等待选题的中断。")
+    if not any(a.get("name") == TOPIC_TOOL for a in actions):
+        raise StepMismatch("当前会话等待的不是选题，请刷新状态。")
+    result = _run(
+        thread_id,
+        _respond(
+            actions,
+            {"action": "regenerate_topics", "feedback": (feedback or "").strip()},
+        ),
+    )
+    return to_state(thread_id, result)
+
+
 def confirm_article(thread_id: str, title: str, content: str) -> dict[str, Any]:
     _ensure_exists(thread_id)
     actions = _action_requests(_pending_interrupt(thread_id))

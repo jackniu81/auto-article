@@ -1,18 +1,34 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 interface Props {
   topics: string[];
   busy: boolean;
   onSelect: (topic: string, extra: string) => Promise<void>;
+  onRegenerate: (feedback: string) => Promise<void>;
 }
 
-export default function TopicStep({ topics, busy, onSelect }: Props) {
+export default function TopicStep({
+  topics,
+  busy,
+  onSelect,
+  onRegenerate,
+}: Props) {
   const [selected, setSelected] = useState("");
   const [extra, setExtra] = useState("");
+
+  // 换一批后选题列表会变，旧的选中项失效需要清空
+  useEffect(() => {
+    setSelected("");
+  }, [topics]);
 
   const submit = () => {
     if (!selected || busy) return;
     void onSelect(selected, extra.trim());
+  };
+
+  const regenerate = () => {
+    if (busy) return;
+    void onRegenerate(extra.trim());
   };
 
   return (
@@ -48,20 +64,33 @@ export default function TopicStep({ topics, busy, onSelect }: Props) {
       )}
 
       <label className="field">
-        <span>补充说明（可选，跳过也可以）</span>
+        <span>补充要求（可选）</span>
         <textarea
           className="textarea"
           rows={3}
           value={extra}
-          placeholder="例如：面向有经验的工程师，必须给出可运行代码"
+          placeholder="选题时作为写作要求；点「换一批」时作为重新生成的方向，例如：偏实战案例"
           onChange={(event) => setExtra(event.target.value)}
           disabled={busy}
         />
       </label>
 
-      <button className="primary" onClick={submit} disabled={busy || !selected}>
-        {busy ? "正在写初稿…" : "确定选题"}
-      </button>
+      <div className="post-actions">
+        <button
+          className="primary"
+          onClick={submit}
+          disabled={busy || !selected}
+        >
+          {busy ? "正在写初稿…" : "确定选题"}
+        </button>
+        <button
+          className="secondary"
+          onClick={regenerate}
+          disabled={busy}
+        >
+          {busy ? "处理中…" : "换一批选题"}
+        </button>
+      </div>
     </div>
   );
 }

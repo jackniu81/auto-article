@@ -4,6 +4,7 @@ import {
   confirmArticle,
   createSession,
   getSessionState,
+  regenerateTopics,
   selectTopic,
 } from "./api/client";
 import ArticleStep from "./components/ArticleStep";
@@ -91,6 +92,22 @@ export default function App() {
     }
   };
 
+  const handleRegenerateTopics = async (feedback: string) => {
+    if (page.name !== "topics") return;
+    setBusy(true);
+    setError("");
+    try {
+      applyState(
+        page.threadId,
+        await regenerateTopics(page.threadId, feedback),
+      );
+    } catch (err) {
+      setError(readable(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const handleConfirmArticle = async (title: string, content: string) => {
     if (page.name !== "article") return;
     setBusy(true);
@@ -169,10 +186,11 @@ export default function App() {
         )}
         {page.name === "topics" && (
           <TopicStep
-            key={page.threadId}
+            key={`${page.threadId}:${page.topics.join("|")}`}
             topics={page.topics}
             busy={busy}
             onSelect={handleSelectTopic}
+            onRegenerate={handleRegenerateTopics}
           />
         )}
         {page.name === "article" && (

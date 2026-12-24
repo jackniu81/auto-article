@@ -1,5 +1,7 @@
 import { useState } from "react";
 
+import MarkdownPreview from "./MarkdownPreview";
+
 interface Props {
   initialTitle: string;
   initialContent: string;
@@ -15,6 +17,7 @@ export default function ArticleStep({
 }: Props) {
   const [title, setTitle] = useState(initialTitle);
   const [content, setContent] = useState(initialContent);
+  const [preview, setPreview] = useState(false);
 
   const submit = () => {
     if (busy) return;
@@ -39,16 +42,40 @@ export default function ArticleStep({
         />
       </label>
 
-      <label className="field">
-        <span>正文（Markdown，{content.length} 字符）</span>
-        <textarea
-          className="textarea article-body"
-          value={content}
-          rows={22}
-          onChange={(event) => setContent(event.target.value)}
-          disabled={busy}
-        />
-      </label>
+      <div className="field">
+        <div className="md-tabs">
+          <span>正文（Markdown，{content.length} 字符）</span>
+          <span className="md-tabs-buttons">
+            <button
+              type="button"
+              className={`md-tab${preview ? "" : " active"}`}
+              onClick={() => setPreview(false)}
+            >
+              编辑
+            </button>
+            <button
+              type="button"
+              className={`md-tab${preview ? " active" : ""}`}
+              onClick={() => setPreview(true)}
+            >
+              预览
+            </button>
+          </span>
+        </div>
+        {preview ? (
+          <div className="markdown-body markdown-preview">
+            <MarkdownPreview content={content} />
+          </div>
+        ) : (
+          <textarea
+            className="textarea article-body"
+            value={content}
+            rows={22}
+            onChange={(event) => setContent(event.target.value)}
+            disabled={busy}
+          />
+        )}
+      </div>
 
       <button className="primary" onClick={submit} disabled={busy || !content.trim()}>
         {busy ? "正在保存…" : "确认并保存"}
