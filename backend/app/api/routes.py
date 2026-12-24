@@ -78,6 +78,15 @@ def create_session(payload: HintRequest) -> SessionCreated:
     return SessionCreated(thread_id=thread_id, state=state)
 
 
+@router.get("/sessions")
+def list_sessions() -> dict[str, Any]:
+    """列出 checkpoints 里持久化的全部会话，供前端恢复。"""
+    try:
+        return {"sessions": session.list_sessions()}
+    except Exception as exc:  # noqa: BLE001
+        return {"sessions": [], "message": f"{type(exc).__name__}: {exc}"}
+
+
 @router.get("/session/{thread_id}/state")
 def get_session_state(thread_id: str) -> dict[str, Any]:
     return _guard(session.get_state, thread_id)

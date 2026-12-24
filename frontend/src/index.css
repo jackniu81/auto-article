@@ -297,6 +297,35 @@ button.link {
   margin-top: 12px;
 }
 
+.topbar-links {
+  display: flex;
+  gap: 14px;
+}
+
+.session-badge {
+  flex: none;
+  font-size: 12px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #eef1f6;
+  color: var(--muted);
+}
+
+.session-badge.pending {
+  background: #fff7e6;
+  color: var(--notice);
+}
+
+.session-badge.done {
+  background: #e8f7ee;
+  color: #1a7f37;
+}
+
+.session-badge.error {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
 .nav-link {
   border: none;
   background: none;

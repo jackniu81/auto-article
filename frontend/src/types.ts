@@ -6,6 +6,13 @@ export type SessionState =
   | { status: "completed"; data: { file_path: string } }
   | { status: "error"; message: string };
 
+export interface SessionSummary {
+  thread_id: string;
+  hint: string;
+  updated: string;
+  state: SessionState;
+}
+
 export interface SessionCreated {
   thread_id: string;
   state: SessionState;
@@ -16,7 +23,8 @@ export type Page =
   | { name: "topics"; threadId: string; topics: string[] }
   | { name: "article"; threadId: string; title: string; content: string }
   | { name: "done"; threadId: string; filePath: string }
-  | { name: "posts" };
+  | { name: "posts" }
+  | { name: "sessions" };
 
 export interface PlatformInfo {
   id: string;

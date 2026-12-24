@@ -1,6 +1,7 @@
 import {
   errorMessage,
   type PlatformInfo,
+  type SessionSummary,
   type PostDetail,
   type PostSummary,
   type PublishResponse,
@@ -32,6 +33,10 @@ export function createSession(hint: string): Promise<SessionCreated> {
     method: "POST",
     body: JSON.stringify({ hint }),
   });
+}
+
+export function listSessions(): Promise<{ sessions: SessionSummary[] }> {
+  return request<{ sessions: SessionSummary[] }>("/sessions");
 }
 
 export function getSessionState(threadId: string): Promise<SessionState> {
