@@ -36,6 +36,11 @@ class PublishRequest(BaseModel):
     platforms: list[str] = Field(default_factory=list)
 
 
+class UpdatePostRequest(BaseModel):
+    title: str = ""
+    content: str = ""
+
+
 class HintResponse(BaseModel):
     hint: str
 
@@ -97,6 +102,22 @@ def list_posts() -> dict[str, Any]:
 def get_post(filename: str) -> dict[str, Any]:
     try:
         return post_store.read_post(filename)
+    except (ValueError, FileNotFoundError) as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from None
+
+
+@router.put("/posts/{filename}")
+def update_post(filename: str, payload: UpdatePostRequest) -> dict[str, Any]:
+    try:
+        return post_store.update_post(filename, payload.title.strip(), payload.content)
+    except (ValueError, FileNotFoundError) as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from None
+
+
+@router.delete("/posts/{filename}", status_code=204)
+def delete_post(filename: str) -> None:
+    try:
+        post_store.delete_post(filename)
     except (ValueError, FileNotFoundError) as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from None
 

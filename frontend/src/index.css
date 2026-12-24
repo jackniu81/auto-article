@@ -290,6 +290,13 @@ button.link {
   overflow: auto;
 }
 
+.post-actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 12px;
+}
+
 .nav-link {
   border: none;
   background: none;

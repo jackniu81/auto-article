@@ -85,3 +85,20 @@ export function listPosts(): Promise<{ posts: PostSummary[] }> {
 export function getPost(filename: string): Promise<PostDetail> {
   return request<PostDetail>(`/posts/${encodeURIComponent(filename)}`);
 }
+
+export function updatePost(
+  filename: string,
+  title: string,
+  content: string,
+): Promise<PostDetail> {
+  return request<PostDetail>(`/posts/${encodeURIComponent(filename)}`, {
+    method: "PUT",
+    body: JSON.stringify({ title, content }),
+  });
+}
+
+export function deletePost(filename: string): Promise<void> {
+  return request<void>(`/posts/${encodeURIComponent(filename)}`, {
+    method: "DELETE",
+  });
+}
