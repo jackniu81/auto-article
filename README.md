@@ -179,3 +179,7 @@ npm install -g @wechatsync/cli
 ## 9. 尚未完成
 
 见 `todo.md`：实机同步联调、发布状态记录、单元测试与 CI、前端切换模型。图片生成、用户系统和公网部署不在范围内。
+
+## 10. Node/TypeScript 版后端
+
+`backend-node/` 是 `backend/` 的 TypeScript 移植版（deepagents JS + Fastify），接口契约一致，详见 `backend-node/README.md`。
